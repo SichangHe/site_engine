@@ -27,6 +27,10 @@ const N_RECENT: usize = 30;
 /// Pages mdBook generated that have no counterpart here.
 const MOVED_TO_SITE_MAP: [&str; 2] = ["print.html", "toc.html"];
 
+/// Google stopped reading `sitemap.xml` in 2024, also after it was submitted again;
+/// the same list at a new address gets a fresh start.
+const SITEMAPS: [&str; 2] = ["sitemap.xml", "sitemap_pages.xml"];
+
 struct Page<'a> {
     chapter: &'a Chapter,
     url: String,
@@ -147,7 +151,9 @@ fn main() -> Result<()> {
         "toc.js",
         &read(&theme.join("toc.js"))?.replace("{{toc}}", &sidebar(&chapters)),
     )?;
-    write(out, "sitemap.xml", &sitemap_xml(&pages, &robots))?;
+    for name in SITEMAPS {
+        write(out, name, &sitemap_xml(&pages, &robots))?;
+    }
     write(out, "search.json", &search_index(&pages)?)?;
 
     let exists = |url: &str| Path::new(url).starts_with(EXTERNAL_DIR) || out.join(url).is_file();

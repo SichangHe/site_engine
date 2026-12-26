@@ -18,10 +18,11 @@ Generator of [Steven's website](https://sichanghe.github.io), whose text and the
 - warnings use the GitHub Actions format, so they appear on the GitHub page of the build; they never stop the build
 - Markdown and math: `md_render` in the [`mdbook_ls` repository](https://github.com/SichangHe/mdbook_ls), pinned by commit; shared with the live preview
 - edit time: last commit that touched the file, read in one pass per repository; symbolic links use the history of the repository they point into
-- writes `sitemap.xml` for search engines, `site_map.html` for people, `search.json` for the search box
+- writes `sitemap.xml` and the same list as `sitemap_pages.xml` for search engines, `site_map.html` for people, `search.json` for the search box
   - pages hidden by `src/robots.txt` stay out of `sitemap.xml` and of the list of recently edited pages
 - `print.html` and `toc.html`, made by mdBook before, redirect to the site map
 - the page template `theme/page.html` and the sidebar `theme/toc.js` belong to the website; the generator fills their `{{name}}` holes
+  - `{{canonical}}` (since v0.2.0): the page's one address for search engines, `a/` rather than `a/index.html`; `sitemap.xml` lists the same one
 
 ## Release
 1. raise `version` in `Cargo.toml`, run `cargo check`, commit, push
