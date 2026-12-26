@@ -247,6 +247,7 @@ fn fill(
         .replace("{{nav_mobile}}", &nav("mobile-nav-chapters"))
         .replace("{{nav_wide}}", &nav("nav-chapters"))
         .replace("{{root}}", &root)
+        .replace("{{canonical}}", &canonical(url))
         .replacen("{{content}}", content, 1)
 }
 
@@ -370,6 +371,14 @@ fn is_hidden(robots: &str, url: &str) -> bool {
         .any(|prefix| url.starts_with(prefix.trim()))
 }
 
+/// The one address search engines should list: `a/` and `a/index.html` are the same page.
+fn canonical(url: &str) -> String {
+    let folder = url
+        .strip_suffix("index.html")
+        .filter(|folder| folder.is_empty() || folder.ends_with('/'));
+    format!("{SITE}{}", links::encode(folder.unwrap_or(url)))
+}
+
 fn sitemap_xml(pages: &[Page], robots: &str) -> String {
     let mut urls: Vec<String> = pages
         .iter()
@@ -380,10 +389,7 @@ fn sitemap_xml(pages: &[Page], robots: &str) -> String {
                 .edited
                 .as_ref()
                 .map_or(String::new(), |time| format!("<lastmod>{time}</lastmod>"));
-            format!(
-                "<url><loc>{SITE}{}</loc>{edited}</url>\n",
-                links::encode(&page.url)
-            )
+            format!("<url><loc>{}</loc>{edited}</url>\n", canonical(&page.url))
         })
         .collect();
     urls.sort();
@@ -433,6 +439,13 @@ fn search_sections(page_url: &str, page_name: &str, body: &Rendered) -> Vec<[Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folder_pages_have_one_address() {
+        let got = ["index.html", "a/index.html", "a/my_index.html", "a/é.html"].map(canonical);
+        let want = ["", "a/", "a/my_index.html", "a/%C3%A9.html"].map(|url| format!("{SITE}{url}"));
+        assert_eq!(got, want);
+    }
 
     #[test]
     fn headings_without_text_can_be_searched() {
