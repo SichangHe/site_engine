@@ -14,6 +14,7 @@ Generator of [Steven's website](https://sichanghe.github.io), whose text and the
   - publishes the title alone and warns: a listed file that does not exist
 - `{{#include PATH}}` inserts another file, also inside a line or an included file; `\{{#include PATH}}` shows the command itself
   - other mdBook commands and a part of a file (`PATH:1:5`) are not supported: they stay in the text, with a warning
+- warns about links inside the site that lead nowhere
 - warnings use the GitHub Actions format, so they appear on the GitHub page of the build; they never stop the build
 - Markdown and math: `md_render` in the [`mdbook_ls` repository](https://github.com/SichangHe/mdbook_ls), pinned by commit; shared with the live preview
 - edit time: last commit that touched the file, read in one pass per repository; symbolic links use the history of the repository they point into
