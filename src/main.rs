@@ -23,9 +23,8 @@ use crate::{
 const SITE: &str = "https://sichanghe.github.io/";
 /// The CV is published by another repository; its page here only feeds search.
 const EXTERNAL_DIR: &str = "curriculum_vitae";
-const N_RECENT: usize = 30;
 /// Pages mdBook generated that have no counterpart here.
-const MOVED_TO_SITE_MAP: [&str; 2] = ["print.html", "toc.html"];
+const MOVED_TO_HOME: [&str; 2] = ["print.html", "toc.html"];
 
 /// Google stopped reading `sitemap.xml` in 2024, also after it was submitted again;
 /// the same list at a new address gets a fresh start.
@@ -122,20 +121,11 @@ fn main() -> Result<()> {
     }
 
     let robots = read(&src.join("robots.txt"))?;
-    let site_map = fill(
-        &template,
-        "site_map.html",
-        "Site map",
-        &site_map(&chapters, &pages, &robots),
-        None,
-        None,
-    );
-    write(out, "site_map.html", &site_map)?;
-    for old in MOVED_TO_SITE_MAP {
+    for old in MOVED_TO_HOME {
         write(
             out,
             old,
-            "<!doctype html><meta http-equiv=\"refresh\" content=\"0; url=site_map.html\"><a href=\"site_map.html\">Site map</a>\n",
+            "<!doctype html><meta http-equiv=\"refresh\" content=\"0; url=index.html\"><a href=\"index.html\">Home</a>\n",
         )?;
     }
     // GitHub Pages serves `404.html` at any depth, so its links must be absolute.
@@ -315,58 +305,6 @@ fn sidebar(chapters: &[Chapter]) -> String {
         .replace('\\', "\\\\")
         .replace('`', "\\`")
         .replace("${", "\\${")
-}
-
-// 🧑 "having the site map include edit. Timing"
-fn site_map(chapters: &[Chapter], pages: &[Page], robots: &str) -> String {
-    let times: HashMap<&str, &str> = pages
-        .iter()
-        .filter_map(|page| Some((page.url.as_str(), page.edited.as_deref()?)))
-        .collect();
-    let entry = |chapter: &Chapter| match chapter.url() {
-        Some(url) => format!(
-            "<a href=\"{url}\">{}</a> {}",
-            escape(&chapter.name),
-            times
-                .get(url.as_str())
-                .map_or(String::new(), |time| time_tag(time))
-        ),
-        None => escape(&chapter.name),
-    };
-    let mut recent: Vec<&Page> = pages
-        .iter()
-        .filter(|page| page.edited.is_some() && !is_hidden(robots, &page.url))
-        .collect();
-    recent.sort_by_key(|page| std::cmp::Reverse(page.edited.as_deref().map(unix_order)));
-    let recent: String = recent
-        .iter()
-        .take(N_RECENT)
-        .map(|page| format!("<li>{}</li>\n", entry(page.chapter)))
-        .collect();
-    let all = tree(chapters, "<ol>", |chapter, _| {
-        format!("<li>{}", entry(chapter))
-    });
-    format!(
-        "<h1 id=\"site-map\"><a class=\"header\" href=\"#site-map\">Site map</a></h1>\n<h2 id=\"recently-edited\"><a class=\"header\" href=\"#recently-edited\">Recently edited</a></h2>\n<ul>\n{recent}</ul>\n<h2 id=\"all-pages\"><a class=\"header\" href=\"#all-pages\">All pages</a></h2>\n<div class=\"site-map\">{all}</div>\n"
-    )
-}
-
-/// Sort key for ISO 8601 times with different UTC offsets.
-fn unix_order(time: &str) -> i64 {
-    let n = |from: usize, to: usize| {
-        time.get(from..to)
-            .and_then(|digits| digits.parse::<i64>().ok())
-            .unwrap_or(0)
-    };
-    let offset_min = n(20, 22) * 60 + n(23, 25);
-    let offset_min = if time.as_bytes().get(19) == Some(&b'-') {
-        -offset_min
-    } else {
-        offset_min
-    };
-    // Months count as 31 days: this only orders times, it does not measure them.
-    let days = (n(0, 4) * 12 + n(5, 7)) * 31 + n(8, 10);
-    ((days * 24 + n(11, 13)) * 60 + n(14, 16) - offset_min) * 60 + n(17, 19)
 }
 
 /// Whether `robots.txt` keeps search engines away from a page, e.g. the diary.
