@@ -1,0 +1,28 @@
+# site_engine
+(authored by agents unless marked 🧑)
+
+Generator of [Steven's website](https://sichanghe.github.io), whose text and theme live in [their own repository](https://github.com/SichangHe/sichanghe.github.io).
+
+- run: `site_engine REPOSITORY OUTPUT`
+  - `REPOSITORY`: a clone of the website with its full Git history; needs `git`
+  - `OUTPUT`: a directory that does not exist yet
+- the website downloads one fixed release; a new release changes nothing there until the website asks for it
+
+## Behavior
+- `src/SUMMARY.md` lists the published pages and orders the sidebar; `foo.md` becomes `foo.html`, `README.md` becomes `index.html`
+  - stops and names the line, because a page would otherwise be lost: an entry that is not a link, a page outside the nested list, a part title or separator, the same page twice
+  - publishes the title alone and warns: a listed file that does not exist
+- `{{#include PATH}}` inserts another file, also inside a line or an included file; `\{{#include PATH}}` shows the command itself
+  - other mdBook commands and a part of a file (`PATH:1:5`) are not supported: they stay in the text, with a warning
+- warnings use the GitHub Actions format, so they appear on the GitHub page of the build; they never stop the build
+- Markdown and math: `md_render` in the [`mdbook_ls` repository](https://github.com/SichangHe/mdbook_ls), pinned by commit; shared with the live preview
+- edit time: last commit that touched the file, read in one pass per repository; symbolic links use the history of the repository they point into
+- writes `sitemap.xml` for search engines, `site_map.html` for people, `search.json` for the search box
+  - pages hidden by `src/robots.txt` stay out of `sitemap.xml` and of the list of recently edited pages
+- `print.html` and `toc.html`, made by mdBook before, redirect to the site map
+- the page template `theme/page.html` and the sidebar `theme/toc.js` belong to the website; the generator fills their `{{name}}` holes
+
+## Release
+1. raise `version` in `Cargo.toml`, run `cargo check`, commit, push
+2. tag that commit, e.g. `git tag v0.2.0 && git push origin v0.2.0`; GitHub tests, compiles and publishes the program with its SHA-256
+3. in the website repository, change version and checksum in `scripts/build.sh`
