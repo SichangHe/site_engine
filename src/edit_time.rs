@@ -31,6 +31,8 @@ impl EditTimes {
     }
 }
 
+/// Heavy: `git log` walks every commit of the repository, and its whole output
+/// stays in memory while it is read. Call once per repository.
 fn read_history(top: &Path) -> Result<History> {
     let log = git(
         top,

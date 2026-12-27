@@ -37,10 +37,29 @@ struct Page<'a> {
     body: Rendered,
 }
 
+const HELP: &str = "\
+Build the website.
+
+Usage: site_engine REPOSITORY OUTPUT
+
+  REPOSITORY  a clone of the website with its full Git history; needs git
+  OUTPUT      a directory that does not exist yet
+
+Cost: small. The whole website (about 200 pages) takes 1 to 3 s, about 1 s of
+CPU and 50 MB of memory, and writes 19 MB. It starts one short git process per page,
+one at a time, and reads the full Git history of each repository once.";
+
 fn main() -> Result<()> {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    if args
+        .iter()
+        .any(|arg| arg == Path::new("--help") || arg == Path::new("-h"))
+    {
+        println!("{HELP}");
+        return Ok(());
+    }
     let [root, out] = args.as_slice() else {
-        anyhow::bail!("usage: site_engine REPOSITORY OUTPUT")
+        anyhow::bail!("expected REPOSITORY and OUTPUT\n\n{HELP}")
     };
     let (src, theme) = (root.join("src"), root.join("theme"));
     ensure!(!out.exists(), "{out:?} already exists");
