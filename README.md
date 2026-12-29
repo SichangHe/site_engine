@@ -26,11 +26,9 @@ Generator of [Steven's website](https://sichanghe.github.io), whose text and the
 
 ## Release
 1. raise `version` in `Cargo.toml`, run `cargo check`, commit, push
-2. tag that commit, e.g. `git tag v0.2.0 && git push origin v0.2.0`; GitHub tests, compiles and publishes the program with its SHA-256
-3. in the website repository, change version and checksum in `scripts/build.sh`
+2. `./release.sh`: GitHub tests, compiles and publishes the program; the script waits until the file is there and prints two lines
+3. in the website repository, put these two lines into `scripts/build.sh`
 
 ## Past problems
-- release file answers 404 for minutes after the run: somebody asked for it before the run had finished; wait for the run, then download
 - a formula or price renders wrongly: fix it in `md_render` of `mdbook_ls`, with a test there, then raise `rev` in `Cargo.toml` and release
-- 2 builds of the same pages differ: attribute order inside `<svg>` is random; ignore it when comparing
-- a test of edit times passes here and fails on GitHub: Git versions print some time zones differently; use a zone all print alike, as the tests do
+- 2 builds of the same pages differ: attribute order inside `<svg>` of formulas is random, from the KaTeX library; ignore it when comparing
