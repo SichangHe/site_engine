@@ -290,7 +290,7 @@ fn fill(
         .replace("{{nav_wide}}", &nav("nav-chapters"))
         .replace("{{root}}", &root)
         .replace("{{canonical}}", &canonical(url))
-        .replacen("{{description}}", &escape(description), 1)
+        .replace("{{description}}", &escape(description))
         .replacen("{{content}}", content, 1)
 }
 
