@@ -107,6 +107,7 @@ fn main() -> Result<()> {
     }
     fs::copy(theme.join("favicon.svg"), out.join("favicon.svg"))?;
 
+    let robots = read(&src.join("robots.txt"))?;
     let mut written = Vec::new();
     for (i, page) in pages.iter().enumerate() {
         let section = page
@@ -123,13 +124,27 @@ fn main() -> Result<()> {
                 time_tag(time)
             )
         });
-        let content = format!("{}{footer}{edited}", page.body.html());
+        // The home page introduces its section itself; pages hidden from robots stay unadvertised.
+        let hidden = is_hidden(&robots, &page.url);
+        let section_pages = if page.url == "index.html" || hidden {
+            String::new()
+        } else {
+            section_pages(page, &chapters)
+        };
+        let body = page.body.html();
+        let about = if hidden {
+            page.chapter.name.clone()
+        } else {
+            description(&page.chapter.name, &body)
+        };
+        let content = format!("{body}{section_pages}{footer}{edited}");
         let before = i.checked_sub(1).map(|i| pages[i].url.as_str());
         let after = pages.get(i + 1).map(|page| page.url.as_str());
         let html = fill(
             &template,
             &page.url,
             &page.chapter.name,
+            &about,
             &content,
             before,
             after,
@@ -138,7 +153,6 @@ fn main() -> Result<()> {
         written.push((page.url.clone(), html));
     }
 
-    let robots = read(&src.join("robots.txt"))?;
     for old in MOVED_TO_HOME {
         write(
             out,
@@ -148,11 +162,16 @@ fn main() -> Result<()> {
     }
     // GitHub Pages serves `404.html` at any depth, so its links must be absolute.
     let body = render(&read(&src.join("404.md"))?, &mut math).html();
-    let missing = fill(&template, "404.html", "Page not found", &body, None, None).replacen(
-        "<head>",
-        "<head>\n        <base href=\"/\">",
-        1,
-    );
+    let missing = fill(
+        &template,
+        "404.html",
+        "Page not found",
+        "Page not found",
+        &body,
+        None,
+        None,
+    )
+    .replacen("<head>", "<head>\n        <base href=\"/\">", 1);
     write(out, "404.html", &missing)?;
     write(
         out,
@@ -241,6 +260,7 @@ fn fill(
     template: &str,
     url: &str,
     title: &str,
+    description: &str,
     content: &str,
     before: Option<&str>,
     after: Option<&str>,
@@ -255,14 +275,76 @@ fn fill(
         arrow(before, "prev", "previous", "Previous", "Left", "❮")
             + &arrow(after, "next prefetch", "next", "Next", "Right", "❯")
     };
+    let title = escape(title);
+    let title_prefix = if url == "index.html" {
+        String::new()
+    } else {
+        format!("{title} - ")
+    };
     // Content goes last so that its own braces are never treated as holes.
     template
-        .replace("{{title}}", &escape(title))
+        .replace("{{title_prefix}}", &title_prefix)
+        .replace("{{title}}", &title)
         .replace("{{nav_mobile}}", &nav("mobile-nav-chapters"))
         .replace("{{nav_wide}}", &nav("nav-chapters"))
         .replace("{{root}}", &root)
         .replace("{{canonical}}", &canonical(url))
+        .replacen("{{description}}", &escape(description), 1)
         .replacen("{{content}}", content, 1)
+}
+
+/// What search results and link previews show under the title:
+/// the first paragraph that is long enough to be prose, otherwise the title and the start of the text.
+fn description(name: &str, body: &str) -> String {
+    const MIN_PROSE_CHARS: usize = 60;
+    const MAX_CHARS: usize = 200;
+    let text = body
+        .split("<p>")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("</p>"))
+        .filter(|(paragraph, _)| !paragraph.contains("katex"))
+        .map(|(paragraph, _)| plain(paragraph))
+        .find(|text| text.chars().count() >= MIN_PROSE_CHARS)
+        .unwrap_or_else(|| {
+            let text = plain(body);
+            let text = text.strip_prefix(name).unwrap_or(&text).trim_start();
+            format!("{name}: {text}")
+        });
+    if text.chars().count() <= MAX_CHARS {
+        return text.trim_end_matches([' ', ':']).to_string();
+    }
+    let start: String = text.chars().take(MAX_CHARS).collect();
+    let words = start
+        .rsplit_once(' ')
+        .map_or(start.as_str(), |(words, _)| words);
+    format!("{words}…")
+}
+
+/// Links to the pages directly below `page` in the page tree, as the section page itself may be empty.
+fn section_pages(page: &Page, chapters: &[Chapter]) -> String {
+    let root = "../".repeat(page.url.matches('/').count());
+    let items: String = chapters
+        .iter()
+        .filter(|chapter| {
+            chapter
+                .number
+                .split_last()
+                .is_some_and(|(_, parent)| parent == page.chapter.number)
+        })
+        .filter_map(|chapter| {
+            let url = chapter.url()?;
+            Some(format!(
+                "<li><a href=\"{root}{url}\">{}</a></li>\n",
+                escape(&chapter.name)
+            ))
+        })
+        .collect();
+    if items.is_empty() {
+        return items;
+    }
+    format!(
+        "<nav class=\"section-pages\" aria-labelledby=\"section-pages-label\">\n<p id=\"section-pages-label\">In this section:</p>\n<ul>\n{items}</ul>\n</nav>\n"
+    )
 }
 
 fn time_tag(time: &str) -> String {
@@ -407,6 +489,38 @@ mod tests {
         let got = ["index.html", "a/index.html", "a/my_index.html", "a/é.html"].map(canonical);
         let want = ["", "a/", "a/my_index.html", "a/%C3%A9.html"].map(|url| format!("{SITE}{url}"));
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn descriptions_prefer_prose() {
+        let prose = "This paragraph is long enough to tell a visitor what the page is about.";
+        let html = |markdown: &str| render(markdown, &mut MathCache::default()).html();
+        assert_eq!(
+            description("A", &html(&format!("# A\n\nHi:\n\n{prose}\n"))),
+            prose
+        );
+        assert_eq!(description("A", &html("# A\n\n- b\n- c\n")), "A: b c");
+        assert_eq!(description("A", &html("# A\n")), "A");
+        let long = description("A", &html(&"word ".repeat(99)));
+        assert!(long.ends_with("word…") && long.chars().count() <= 201);
+    }
+
+    #[test]
+    fn section_page_lists_only_its_direct_children() {
+        let chapters = summary::parse(
+            "- [N](n/index.md)\n  - [A](n/a.md)\n    - [B](n/a/b.md)\n  - [Draft]()\n- [M](m.md)\n",
+        )
+        .unwrap();
+        let page = |i: usize| Page {
+            chapter: &chapters[i],
+            url: chapters[i].url().unwrap(),
+            edited: None,
+            body: render("", &mut MathCache::default()),
+        };
+        let list = section_pages(&page(0), &chapters);
+        assert_eq!(list.matches("<li>").count(), 1);
+        assert!(list.contains("<a href=\"../n/a.html\">A</a>"));
+        assert_eq!(section_pages(&page(4), &chapters), "");
     }
 
     #[test]
