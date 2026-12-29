@@ -23,8 +23,8 @@ Generator of [Steven's website](https://sichanghe.github.io), whose text and the
 - `print.html` and `toc.html`, made by mdBook before, redirect to the home page
 - the page template `theme/page.html` and the sidebar `theme/toc.js` belong to the website; the generator fills their `{{name}}` holes
   - `{{canonical}}` (since v0.2.0): the page's one address for search engines, `a/` rather than `a/index.html`; `sitemap.xml` lists the same one
-  - `{{description}}`: the first paragraph of prose above the first subheading, else the title and the start of the text; the title alone for pages hidden by `src/robots.txt`
-  - `{{title_prefix}}`: `Title - `, empty for the home page
+  - `{{description}}` (since v0.4.0): the first paragraph of prose above the first subheading, else the title and the start of the text; the title alone for pages hidden by `src/robots.txt`
+  - `{{title_prefix}}` (since v0.4.0): `Title - `, empty for the home page
 - pictures load only when they come near the screen (`loading="lazy"`)
 - lists the pages directly below a section page after its text, because many such pages have none; not for the home page, nor pages hidden by `src/robots.txt`
 
