@@ -131,7 +131,8 @@ fn main() -> Result<()> {
         } else {
             section_pages(page, &chapters)
         };
-        let body = page.body.html();
+        // Large pictures further down should not slow down the first screen.
+        let body = page.body.html().replace("<img ", "<img loading=\"lazy\" ");
         let about = if hidden {
             page.chapter.name.clone()
         } else {
@@ -298,18 +299,19 @@ fn fill(
 fn description(name: &str, body: &str) -> String {
     const MIN_PROSE_CHARS: usize = 60;
     const MAX_CHARS: usize = 200;
+    // Below the first subheading, prose tells about that part rather than the page.
+    let body = body.split_once("</h1>").map_or(body, |(_, rest)| rest);
     let text = body
+        .split("<h2")
+        .next()
+        .unwrap_or_default()
         .split("<p>")
         .skip(1)
         .filter_map(|rest| rest.split_once("</p>"))
         .filter(|(paragraph, _)| !paragraph.contains("katex"))
         .map(|(paragraph, _)| plain(paragraph))
         .find(|text| text.chars().count() >= MIN_PROSE_CHARS)
-        .unwrap_or_else(|| {
-            let text = plain(body);
-            let text = text.strip_prefix(name).unwrap_or(&text).trim_start();
-            format!("{name}: {text}")
-        });
+        .unwrap_or_else(|| format!("{name}: {}", plain(body)));
     if text.chars().count() <= MAX_CHARS {
         return text.trim_end_matches([' ', ':']).to_string();
     }
