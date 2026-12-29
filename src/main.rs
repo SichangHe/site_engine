@@ -26,8 +26,7 @@ const EXTERNAL_DIR: &str = "curriculum_vitae";
 /// Pages mdBook generated that have no counterpart here.
 const MOVED_TO_HOME: [&str; 2] = ["print.html", "toc.html"];
 
-/// Google stopped reading `sitemap.xml` in 2024, also after it was submitted again;
-/// the same list at a new address gets a fresh start.
+/// The same list at 2 addresses: a search engine that gave up on one can read the other.
 const SITEMAPS: [&str; 2] = ["sitemap.xml", "sitemap_pages.xml"];
 
 struct Page<'a> {
@@ -326,7 +325,7 @@ fn sidebar(chapters: &[Chapter]) -> String {
         .replace("${", "\\${")
 }
 
-/// Whether `robots.txt` keeps search engines away from a page, e.g. the diary.
+/// Whether `robots.txt` keeps search engines away from a page.
 fn is_hidden(robots: &str, url: &str) -> bool {
     robots
         .lines()
